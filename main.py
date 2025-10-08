@@ -13,12 +13,12 @@ from bs4 import XMLParsedAsHTMLWarning
 # Вимкнення попередження
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
-# --- Налаштування Констант ---
+# Налаштування Констант
 DRIVE_SCOPE = ["https://www.googleapis.com/auth/drive.readonly"]
 SHEETS_SCOPE = ["https://www.googleapis.com/auth/spreadsheets"]
 CREDENTIALS_FILE = "credentials.json"
 
-# --- СТРОГИЙ СПИСОК ІМЕН ДЛЯ КОЛОНКИ E ---
+# СТРОГИЙ СПИСОК ІМЕН ДЛЯ КОЛОНКИ E 
 STRICT_NAMES_AND_TITLES = {
     "олександр": "Олександр",
     "влад": "Влад",
@@ -29,7 +29,7 @@ STRICT_NAMES_AND_TITLES = {
     "директор": "Директор"
 }
 
-# --- ОНОВЛЕНИЙ СЛОВНИК КОДІВ КУЗОВА ТА МОДЕЛЕЙ ДЛЯ АНАЛІЗУ (G) ---
+# ОНОВЛЕНИЙ СЛОВНИК КОДІВ КУЗОВА ТА МОДЕЛЕЙ ДЛЯ АНАЛІЗУ (G)
 BODY_CODES = [
     # Загальні позначення моделей
     "x1", "x2", "x3", "x4", "x5", "x6", "x7", "z3", "z4",
@@ -112,7 +112,7 @@ TOP_100_WORKS = {
 }
 
 
-# --- Допоміжна Функція для Вилучення Даних з Назви Файлу ---
+# Допоміжна Функція для Вилучення Даних з Назви Файлу ---
 def extract_file_data(file_name):
     """Витягує дату дзвінка з назви файлу, прибираючи 'Копия' та час."""
     try:
@@ -148,10 +148,10 @@ def download_audio_from_drive(folder_id):
         )
         drive_service = build("drive", "v3", credentials=creds)
     except Exception as e:
-        print(f"❌ ПОМИЛКА АВТЕНТИФІКАЦІЇ DRIVE: Перевірте {CREDENTIALS_FILE} та доступ. {e}")
+        print(f"ПОМИЛКА АВТЕНТИФІКАЦІЇ DRIVE: Перевірте {CREDENTIALS_FILE} та доступ. {e}")
         return []
 
-    print(f"🔍 Шукаю файли в папці ID: {folder_id}...")
+    print(f" Шукаю файли в папці ID: {folder_id}...")
     try:
         results = drive_service.files().list(
             q=f"'{folder_id}' in parents and mimeType contains 'audio' and trashed=false",
@@ -159,11 +159,11 @@ def download_audio_from_drive(folder_id):
         ).execute()
         files = results.get('files', [])
     except Exception as e:
-        print(f"❌ ПОМИЛКА ОТРИМАННЯ СПИСКУ ФАЙЛІВ: Перевірте ID папки та дозволи. {e}")
+        print(f" ПОМИЛКА ОТРИМАННЯ СПИСКУ ФАЙЛІВ: Перевірте ID папки та дозволи. {e}")
         return []
 
     if not files:
-        print("📁 В папці не знайдено жодного аудіофайлу.")
+        print(" В папці не знайдено жодного аудіофайлу.")
         return []
 
     downloaded_paths = []
@@ -177,7 +177,7 @@ def download_audio_from_drive(folder_id):
 
         output_path = os.path.join("audio", file_name)
 
-        print(f"⬇️ Завантажую {file_name} -> {output_path} ...")
+        print(f" Завантажую {file_name} -> {output_path} ...")
 
         request = drive_service.files().get_media(fileId=file_id)
         file_handle = io.FileIO(output_path, 'wb')
@@ -222,14 +222,14 @@ def save_transcript(file_path, text):
     output_path = f"output/{name}.txt"
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(text)
-    print(f"💾 Збережено транскрипт у {output_path}")
+    print(f" Збережено транскрипт у {output_path}")
 
 
-# --- ЛОГІКА АНАЛІЗУ (ФІНАЛЬНЕ ОНОВЛЕННЯ 18.0: Фікс K, H, та T) ---
+#ЛОГІКА АНАЛІЗУ  K, H, та T
 def analyze_transcript(text):
     t = text.lower()
 
-    # Встановлюємо 'Не записан' як значення за замовчуванням для L
+# Встановлюємо 'Не записан' як значення за замовчуванням для L
     results = {
         'presentation_made': "0", 'body_type_checked': "0",
         'year_checked': "0", 'mileage_checked': "0",
@@ -242,7 +242,7 @@ def analyze_transcript(text):
         'analysis_comment': "", 'manager_name': ""
     }
 
-    # 1. Аналіз початку розмови (F: 0/1, E: Ім'я/Посада/Не представився)
+# 1. Аналіз початку розмови F:
     presentation_keywords = ["добр", "менеджер", "мене звати", "компанія", "майстер", "керівник", "директор"]
 
     if any(keyword in t for keyword in presentation_keywords):
@@ -280,26 +280,26 @@ def analyze_transcript(text):
     else:
         results['presentation_made'] = "0"
         results['manager_name'] = "Не представився"
-        results['analysis_comment'] += "❌ ПОЧАТОК РОЗМОВИ: Менеджер не представився. "
+        results['analysis_comment'] += " ПОЧАТОК РОЗМОВИ: Менеджер не представився. "
 
-    # 2. Аналіз Пробігу (I: 0/1)
+# 2. Аналіз Пробігу (I: 0/1)
     if any(keyword in t for keyword in ["пробіг", "кілометраж", "скільки набігало"]):
         results['mileage_checked'] = "1"
 
-    # 3. Аналіз Кузов (G), Рік (H), Діагностика (J), Попередні роботи (K)
+# 3. Аналіз Кузов (G), Рік (H), Діагностика (J), Попередні роботи (K)
 
     body_keywords = ["кузов", "тип авто", "седан", "універсал", "кросовер", "кабріолет", "купе"]
     t_normalized = t.replace('-', '').replace(' ', '')
     body_check_passed = False
 
-    # 3.1 Перевірка G: Коди та Моделі
+# 3.1 Перевірка G: Коди та Моделі
     for code in BODY_CODES:
         normalized_code = code.replace('-', '').replace(' ', '')
         if normalized_code in t_normalized:
             body_check_passed = True
             break
 
-    # 3.2 Перевірка G: Загальні ключові слова
+# 3.2 Перевірка G: Загальні ключові слова
     if not body_check_passed:
         if any(keyword in t for keyword in body_keywords):
             body_check_passed = True
@@ -307,18 +307,18 @@ def analyze_transcript(text):
     if body_check_passed:
         results['body_type_checked'] = "1"
 
-    # 3.3 Аналіз Рік (H) - Шукаємо фрази або цифри року
+# 3.3 Аналіз Рік (H) - Шукаємо фрази або цифри року
     year_phrases = ["рік", "дата випуску", "якого року", "дві тисячі", "тисяча дев'ятсот"]
     year_regex = r'\b(19\d{2}|20[01]\d|202[0-5])\b'  # Шукаємо цифри року: 1990-2025
 
     if any(keyword in t for keyword in year_phrases) or re.search(year_regex, t):
         results['year_checked'] = "1"
 
-    # 3.4 Аналіз Діагностика (J)
+# 3.4 Аналіз Діагностика (J)
     if any(keyword in t for keyword in ["діагностика", "повна перевірка", "огляд авто", "комплексна"]):
         results['diagnostics_offered'] = "1"
 
-    # 3.5 ❗️ ОНОВЛЕННЯ: Аналіз Попередні роботи (K) - Розширений список
+# 3.5 Аналіз Попередні роботи (K) - Розширений список
     previous_work_keywords = [
         "робилося раніше", "коли обслуговували", "історія обслуговування", "ремонт був",
         "обслуговувалися, чи ні", "обслуговувались, чи ні", "робилося останній раз",
@@ -327,11 +327,11 @@ def analyze_transcript(text):
     if any(keyword in t for keyword in previous_work_keywords):
         results['previous_work_checked'] = "1"
 
-    # 4. Аналіз завершення розмови (M)
+# 4. Аналіз завершення розмови (M)
     if any(keyword in t for keyword in ["до побачення", "гарного дня", "дякую за дзвінок"]):
         results['farewell_given'] = "1"
 
-    # 5. Аналіз Запису та Дати (L) та Результат (Q)
+# 5. Аналіз Запису та Дати (L) та Результат (Q)
     appointment_keywords = ["записати на", "вільний час", "приїжджайте", "заїжджайте", "дата запису", "чи записувати",
                             "на яку годину", "коли під'їхати"]
 
@@ -355,7 +355,7 @@ def analyze_transcript(text):
 
         results['result_action'] = "Запис"
 
-    # Результат (Q)
+# Результат (Q)
     if results['result_action'] == "інше":
         if "передзвон" in t or "зв'яжуся" in t or "наберу" in t:
             results['result_action'] = "Передзвонить"
@@ -364,13 +364,13 @@ def analyze_transcript(text):
         elif "філіал" in t or "передати" in t:
             results['result_action'] = "Передано іншому філіалу"
 
-    # 6. Аналіз роботи з ТОП-100 (N)
+# 6. Аналіз роботи з ТОП-100 (N)
     for key, name in TOP_100_WORKS.items():
         if key in t:
             results['top100_work_name'] = name
             break
 
-    # 7. ❗️ ОНОВЛЕННЯ: Аналіз Запчастин (T)
+# 7.Аналіз Запчастин (T)
     client_parts_keywords = [
         "мої запчастини", "моє масло", "клієнта запчастини",
         "свої деталі", "мої деталі", "свої запчастини",
@@ -387,7 +387,7 @@ def analyze_transcript(text):
         results['parts_source'] = "наші"  # За замовчуванням
 
     if not results['analysis_comment']:
-        results['analysis_comment'] = "✅ Добре. Обслуговування відповідає інструкції."
+        results['analysis_comment'] = " Добре. Обслуговування відповідає інструкції."
 
     return results
 
@@ -401,7 +401,7 @@ def append_to_sheet(file_name, transcript_text, analysis_results, sheet_id):
         service = build("sheets", "v4", credentials=creds)
         sheet = service.spreadsheets()
     except Exception as e:
-        print(f"❌ ПОМИЛКА АВТЕНТИФІКАЦІЇ SHEETS: {e}")
+        print(f" ПОМИЛКА АВТЕНТИФІКАЦІЇ SHEETS: {e}")
         return
 
     today_date = str(datetime.date.today())
@@ -442,20 +442,20 @@ def append_to_sheet(file_name, transcript_text, analysis_results, sheet_id):
         insertDataOption="INSERT_ROWS",
         body=body
     ).execute()
-    print(f"✅ Результат занесено в Google Sheets.")
+    print(f" Результат занесено в Google Sheets.")
 
 
 # --- Головна функція ---
 def main():
-    # 🟢 ID папки Google Drive
+    #  ID папки Google Drive
     drive_folder_id = "13rTqzh9J3uEyn0ujAZgF5zJnXxs4BB5V"
-    # 🟢 ID таблиці Google Sheets
+    #  ID таблиці Google Sheets
     sheet_id = "1SegiDbgfPCr_Afg1fWdaw5xrMgcJcr0XNXF_1jvLLbk"
 
     audio_files_paths = download_audio_from_drive(drive_folder_id)
 
     if not audio_files_paths:
-        print("🛑 Не знайдено файлів для обробки. Завершення роботи.")
+        print(" Не знайдено файлів для обробки. Завершення роботи.")
         return
 
     for path in audio_files_paths:
@@ -466,15 +466,16 @@ def main():
 
         if "ПОМИЛКА ТРАНСКРИПЦІЇ:" in text:
             print(text)
-            print(f"🛑 Неможливо обробити {file_name}. Перехід до наступного.")
+            print(f" Неможливо обробити {file_name}. Перехід до наступного.")
             continue
 
         analysis_results = analyze_transcript(text)
         save_transcript(path, text)
         append_to_sheet(file_name, text, analysis_results, sheet_id)
 
-        print(f"✅ Успішно оброблено: {file_name}")
+        print(f" Успішно оброблено: {file_name}")
 
 
 if __name__ == "__main__":
+
     main()
